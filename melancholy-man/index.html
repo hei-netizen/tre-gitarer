@@ -39,7 +39,7 @@ p{margin:0;font-size:14px;flex-basis:100%}
 <div id="beat" aria-hidden="true"><i>1</i><i>2</i><i>3</i><i>4</i></div>
 <button id="play">Spill</button><button id="restart">Fra start</button>
 <label for="bpm">Tempo <input id="bpm" type="range" min="40" max="90" value="66"><output id="bpmv">66</output></label>
-<button id="track">Velg lydfil</button><input id="file" type="file" accept="audio/*" hidden aria-label="Lydfil fra denne PC-en"><button id="txt">Tekst</button><button id="full">Fullskjerm</button></header>
+<button id="track">Velg lydfil</button><input id="file" type="file" accept="audio/*,.txt,text/plain" multiple hidden aria-label="Lydfil og tekstfil fra denne PC-en"><button id="txt">Tekst</button><button id="full">Fullskjerm</button></header>
 <div id="stage"><canvas id="cv" role="img" aria-label="Rullende akkorder for tre gitarer, med ulik capo"></canvas></div>
 <footer><div id="secs"></div>
 <button class="tog" id="m0" aria-pressed="true">Gitar 1 lyd</button><button class="tog" id="m1" aria-pressed="true">Gitar 2 lyd</button><button class="tog" id="m2" aria-pressed="true">Gitar 3 lyd</button>
@@ -47,12 +47,12 @@ p{margin:0;font-size:14px;flex-basis:100%}
 <button id="more" aria-expanded="false" aria-controls="extra">Volum og hjelp</button>
 <div id="extra" hidden><label for="cvol">Metronom styrke <input id="cvol" type="range" min="10" max="100" value="80"></label>
 <label for="mvol">Musikk styrke <input id="mvol" type="range" min="0" max="100" value="60"></label>
-<p>Trykk Velg lydfil og finn låta på din egen PC, så følger siden opptaket. Fila blir på PC-en din. Uten lydfil spiller siden egne gitarer og kor.</p>
+<p>Trykk Velg lydfil og finn låta på din egen PC, så følger siden opptaket. Fila blir på PC-en din. Du kan velge lydfila og tekstfila samtidig. Tekstfila lager du med Lagre som fil under Tekst. Uten lydfil spiller siden egne gitarer og kor.</p>
 <p>Øverst står akkordene slik de klinger, og i hvert felt grepet du tar, regnet fra capoen. Opptaket ligger ca. 17 cent over vanlig stemming, så stem etter låta. Bla eller dra i tabsene for å flytte deg. Mellomrom = spill/stopp, piltaster = én takt.</p></div></footer>
 <dialog id="dlg" aria-labelledby="dt"><h2 id="dt">Lim inn teksten</h2>
 <p>Lim inn hele teksten på én gang. Overskrifter som [Chorus] og reklame tas bort, og tekst i (parentes) blir sanger 2. Lagres bare i denne nettleseren.</p>
 <label for="w0">Hele teksten</label><textarea id="w0" rows="12" autofocus></textarea>
-<button id="ok">Ferdig</button></dialog>
+<button id="ok">Ferdig</button> <button id="keep">Lagre som fil</button> <button id="open">Åpne tekstfil</button></dialog>
 <script>
 {
 const $=i=>document.getElementById(i),INK='#1c1917';
@@ -263,7 +263,13 @@ function useFile(f,fresh){
   if(playing)stop();if(TRACKS[0][1])URL.revokeObjectURL(TRACKS[0][1]);TRACKS[0]=['Bytt lydfil',URL.createObjectURL(f)];setTrack();
   if(fresh){on=on.map(()=>false);on.forEach((v,i)=>press('m'+i,v));press('choir',choir=false);save();db().then(d=>d.transaction('lyd','readwrite').objectStore('lyd').put(f,SONG)).catch(()=>{})}}
 $('track').onclick=()=>$('file').click();
-$('file').onchange=e=>{const f=e.target.files[0];if(f)useFile(f,true);e.target.value=''};
+// The words travel between computers as a text file the visitor keeps; the page itself never holds them
+const MARK='=== Sanger 2 i vers 2 ===',isText=f=>/\.txt$/i.test(f.name)||f.type==='text/plain';
+async function useText(f){const [a,b]=(await f.text()).replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n').split('\n'+MARK+'\n');
+  $('w0').value=text=a;split();save();if(!playing)draw()}
+$('keep').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'text/plain'}));a.download=SONG+'-tekst.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
+$('open').onclick=()=>$('file').click();
+$('file').onchange=e=>{for(const f of [...e.target.files])isText(f)?useText(f):useFile(f,true);e.target.value=''};
 try{db().then(d=>{const q=d.transaction('lyd').objectStore('lyd').get(SONG);q.onsuccess=()=>{if(q.result&&!TRACKS[0][1])useFile(q.result,false)}}).catch(()=>{})}catch{}
 $('who').onclick=()=>{press('who',same=!same);save()};
 $('choir').onclick=()=>{press('choir',choir=!choir);save()};
